@@ -6,13 +6,15 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/server.js",
+    "start:server": "ts-node src/server.ts",
     "dev": "ts-node src/server.ts",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "lint": "eslint src/**/*.ts",
     "format": "prettier --write src/**/*.ts",
-    "test:solana": "ts-node scripts/test-solana.ts"
+    "test:solana": "ts-node scripts/test-solana.ts",
+    "test:x402": "ts-node scripts/test-x402.ts"
   },
   "keywords": [
     "mcp",
@@ -44,6 +46,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.21.0",
     "@solana/spl-token": "^0.4.14",
     "@solana/web3.js": "^1.98.4",
     "axios": "^1.13.2",
@@ -51,7 +54,7 @@
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
-    "uuid": "^13.0.0",
+    "uuid": "^9.0.1",
     "winston": "^3.18.3"
   }
 }
