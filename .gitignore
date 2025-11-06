@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+package-lock.json
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# Environment
+.env
+.env.local
+
+# Logs
+logs/
+*.log
+
+# Testing
+coverage/
+.nyc_output/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Solana
+.config/solana/
+keypair.json
+
+# Planning documents (keep for reference but not part of build)
+AGENTBRIDGE_TECHNICAL_PLAN.md
+AI_AGENT_BUILD_INSTRUCTIONS.md
+HANDOFF_PACKAGE_SUMMARY.md
+
