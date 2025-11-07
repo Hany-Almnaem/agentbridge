@@ -14,7 +14,9 @@
     "lint": "eslint src/**/*.ts",
     "format": "prettier --write src/**/*.ts",
     "test:solana": "ts-node scripts/test-solana.ts",
-    "test:x402": "ts-node scripts/test-x402.ts"
+    "test:x402": "ts-node scripts/test-x402.ts",
+    "test:mcp": "ts-node scripts/test-mcp-integration.ts",
+    "mcp": "ts-node src/mcp/server.ts"
   },
   "keywords": [
     "mcp",
