@@ -1,5 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import { SolanaClient } from '../solana/client';
+import { ReputationTracker } from '../trust/reputation';
+import { ZKPrivacySystem } from '../trust/zk-privacy';
 import { config } from '../utils/config';
 import logger from '../utils/logger';
 import {
@@ -23,11 +25,15 @@ export class X402Gateway {
   private solanaClient: SolanaClient;
   private merchantWallet: string;
   private cleanupInterval: NodeJS.Timeout | null;
+  private reputationTracker: ReputationTracker;
+  private zkPrivacy: ZKPrivacySystem;
 
-  constructor(solanaClient: SolanaClient) {
+  constructor(solanaClient: SolanaClient, reputationTracker?: ReputationTracker) {
     this.sessions = new Map();
     this.solanaClient = solanaClient;
     this.merchantWallet = config.solana.merchantWallet;
+    this.reputationTracker = reputationTracker || new ReputationTracker();
+    this.zkPrivacy = new ZKPrivacySystem();
     this.cleanupInterval = null;
 
     logger.info('X402 Gateway initialized', {
@@ -191,6 +197,15 @@ export class X402Gateway {
         sessionId,
         reason: verificationResult.message,
       });
+
+      // Record failed payment attempt in reputation system
+      this.reputationTracker.recordFailedPayment(
+        session.agentId,
+        sessionId,
+        session.apiEndpoint,
+        verificationResult.message
+      );
+
       return {
         success: false,
         message: `Payment verification failed: ${verificationResult.message}`,
@@ -204,11 +219,30 @@ export class X402Gateway {
     session.payerAddress = payerAddress;
     session.verifiedAt = new Date();
 
+    // Generate ZK privacy proof for this payment
+    const zkProof = this.zkPrivacy.generatePaymentProof(
+      session.agentId,
+      transactionSignature,
+      session.amount
+    );
+    const zkProofHash = this.zkPrivacy.generateProofHash(zkProof);
+
+    // Record successful payment in reputation system
+    this.reputationTracker.recordSuccessfulPayment(
+      session.agentId,
+      sessionId,
+      transactionSignature,
+      session.amount,
+      session.apiEndpoint,
+      zkProofHash
+    );
+
     logger.info('Payment verified successfully', {
       sessionId,
       transactionSignature,
       amount: session.amount,
       payerAddress,
+      zkProofHash: zkProofHash.slice(0, 16) + '...',
     });
 
     return {
@@ -357,6 +391,20 @@ export class X402Gateway {
       failedSessions: sessions.filter((s) => s.status === PaymentStatus.FAILED)
         .length,
     };
+  }
+
+  /**
+   * Get reputation tracker instance
+   */
+  getReputationTracker(): ReputationTracker {
+    return this.reputationTracker;
+  }
+
+  /**
+   * Get ZK privacy system instance
+   */
+  getZKPrivacySystem(): ZKPrivacySystem {
+    return this.zkPrivacy;
   }
 
   /**

@@ -4,6 +4,7 @@ import { SolanaClient } from './solana/client';
 import { X402Gateway } from './x402/gateway';
 import { x402Protected, extractAgentId } from './x402/middleware';
 import { APIRouter } from './proxy/router';
+import { AnalyticsSystem } from './trust/analytics';
 import { config, validateConfig } from './utils/config';
 import logger from './utils/logger';
 
@@ -40,6 +41,11 @@ const apiRouter = new APIRouter(
   process.env.NEWS_API_KEY,
   process.env.OPENAI_API_KEY
 );
+
+// Initialize analytics system
+const reputationTracker = x402Gateway.getReputationTracker();
+const analyticsSystem = new AnalyticsSystem(reputationTracker);
+const zkPrivacy = x402Gateway.getZKPrivacySystem();
 
 // Health check endpoint (free)
 app.get('/health', (req: Request, res: Response) => {
@@ -193,6 +199,61 @@ app.get(
   }
 );
 
+// Trust & Reputation Endpoints (free - for transparency)
+
+// Get agent reputation
+app.get('/api/trust/reputation/:agentId', (req: Request, res: Response) => {
+  const { agentId } = req.params;
+  const reputation = reputationTracker.getReputation(agentId);
+
+  if (!reputation) {
+    return res.status(404).json({
+      error: 'Agent not found',
+      message: 'No reputation data for this agent',
+    });
+  }
+
+  res.json(reputation);
+});
+
+// Get trust statistics
+app.get('/api/trust/stats', (req: Request, res: Response) => {
+  const stats = reputationTracker.getTrustStats();
+  res.json(stats);
+});
+
+// Get fraud alerts
+app.get('/api/trust/fraud-alerts', (req: Request, res: Response) => {
+  const hours = parseInt((req.query.hours as string) || '24', 10);
+  const alerts = reputationTracker.getRecentFraudAlerts(hours);
+  
+  res.json({
+    alerts,
+    count: alerts.length,
+    period: `Last ${hours} hours`,
+  });
+});
+
+// Get usage analytics
+app.get('/api/analytics', (req: Request, res: Response) => {
+  const analytics = analyticsSystem.getAnalytics();
+  res.json(analytics);
+});
+
+// Get system health
+app.get('/api/analytics/health', (req: Request, res: Response) => {
+  const health = analyticsSystem.getSystemHealth();
+  res.json(health);
+});
+
+// Get ZK privacy explanation
+app.get('/api/trust/zk-privacy/info', (req: Request, res: Response) => {
+  res.json({
+    explanation: zkPrivacy.getExplanation(),
+    note: 'This is a mock implementation for demonstration',
+  });
+});
+
 // Payment session status check (free)
 app.get('/api/payment/status/:sessionId', (req: Request, res: Response) => {
   const { sessionId } = req.params;
@@ -226,6 +287,12 @@ app.use((req: Request, res: Response) => {
       stats: 'GET /stats',
       providersStatus: 'GET /api/providers/status',
       providersHealth: 'GET /api/providers/health',
+      trustReputation: 'GET /api/trust/reputation/:agentId',
+      trustStats: 'GET /api/trust/stats',
+      fraudAlerts: 'GET /api/trust/fraud-alerts',
+      analytics: 'GET /api/analytics',
+      analyticsHealth: 'GET /api/analytics/health',
+      zkPrivacyInfo: 'GET /api/trust/zk-privacy/info',
       test: 'GET /api/test (requires payment)',
       weather: 'GET /api/premium/weather (requires payment)',
       news: 'GET /api/premium/news (requires payment)',
@@ -280,15 +347,27 @@ app.listen(PORT, () => {
   console.log(`Environment: ${config.server.nodeEnv}`);
   console.log('');
   console.log('Available Endpoints:');
-  console.log('  GET  /health                     - Server health check');
-  console.log('  GET  /health/solana              - Solana connection health');
-  console.log('  GET  /stats                      - Gateway statistics');
-  console.log('  GET  /api/providers/status       - API providers status');
-  console.log('  GET  /api/providers/health       - API providers health');
-  console.log('  GET  /api/test                   - Test endpoint (0.01 USDC)');
-  console.log('  GET  /api/premium/weather        - Weather API (0.02 USDC)');
-  console.log('  GET  /api/premium/news           - News API (0.03 USDC)');
-  console.log('  GET  /api/payment/status/:id     - Payment status');
+  console.log('  Health:');
+  console.log('    GET  /health                         - Server health check');
+  console.log('    GET  /health/solana                  - Solana connection health');
+  console.log('    GET  /stats                          - Gateway statistics');
+  console.log('  API Providers:');
+  console.log('    GET  /api/providers/status           - API providers status');
+  console.log('    GET  /api/providers/health           - API providers health');
+  console.log('  Trust & Reputation:');
+  console.log('    GET  /api/trust/reputation/:id       - Agent reputation');
+  console.log('    GET  /api/trust/stats                - Trust statistics');
+  console.log('    GET  /api/trust/fraud-alerts         - Fraud alerts');
+  console.log('    GET  /api/trust/zk-privacy/info      - ZK privacy info');
+  console.log('  Analytics:');
+  console.log('    GET  /api/analytics                  - Usage analytics');
+  console.log('    GET  /api/analytics/health           - System health');
+  console.log('  Paid APIs:');
+  console.log('    GET  /api/test                       - Test endpoint (0.01 USDC)');
+  console.log('    GET  /api/premium/weather            - Weather API (0.02 USDC)');
+  console.log('    GET  /api/premium/news               - News API (0.03 USDC)');
+  console.log('  Payment:');
+  console.log('    GET  /api/payment/status/:id         - Payment status');
   console.log('');
 });
 
