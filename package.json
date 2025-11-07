@@ -16,6 +16,8 @@
     "test:solana": "ts-node scripts/test-solana.ts",
     "test:x402": "ts-node scripts/test-x402.ts",
     "test:mcp": "ts-node scripts/test-mcp-integration.ts",
+    "test:apis": "ts-node scripts/test-apis.ts",
+    "debug:apis": "ts-node scripts/debug-apis.ts",
     "mcp": "ts-node src/mcp/server.ts"
   },
   "keywords": [

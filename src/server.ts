@@ -3,6 +3,7 @@ import cors from 'cors';
 import { SolanaClient } from './solana/client';
 import { X402Gateway } from './x402/gateway';
 import { x402Protected, extractAgentId } from './x402/middleware';
+import { APIRouter } from './proxy/router';
 import { config, validateConfig } from './utils/config';
 import logger from './utils/logger';
 
@@ -32,6 +33,13 @@ const solanaClient = new SolanaClient();
 
 // Initialize x402 gateway
 const x402Gateway = new X402Gateway(solanaClient);
+
+// Initialize API router with real API providers
+const apiRouter = new APIRouter(
+  process.env.OPENWEATHER_API_KEY,
+  process.env.NEWS_API_KEY,
+  process.env.OPENAI_API_KEY
+);
 
 // Health check endpoint (free)
 app.get('/health', (req: Request, res: Response) => {
@@ -71,6 +79,38 @@ app.get('/stats', (req: Request, res: Response) => {
   res.json(stats);
 });
 
+// API providers status endpoint (free)
+app.get('/api/providers/status', async (req: Request, res: Response) => {
+  const status = apiRouter.getProviderStatus();
+  const rateLimits = apiRouter.getRateLimitStats();
+  
+  res.json({
+    providers: status,
+    rateLimits,
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// API providers health check endpoint (free)
+app.get('/api/providers/health', async (req: Request, res: Response) => {
+  try {
+    const health = await apiRouter.healthCheckAll();
+    const allHealthy = Object.values(health).every((h) => h === true);
+    
+    res.json({
+      status: allHealthy ? 'healthy' : 'degraded',
+      providers: health,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error: any) {
+    logger.error('Provider health check failed', { error });
+    res.status(503).json({
+      status: 'error',
+      message: 'Health check failed',
+    });
+  }
+});
+
 // Test endpoint with x402 protection (requires payment)
 app.get(
   '/api/test',
@@ -90,58 +130,66 @@ app.get(
   }
 );
 
-// Example premium endpoint (weather simulation)
+// Weather API endpoint (requires payment)
 app.get(
   '/api/premium/weather',
   x402Protected(x402Gateway, {
     priceUSDC: 0.02, // 2 cents
     endpointName: '/api/premium/weather',
   }),
-  (req: Request, res: Response) => {
+  async (req: Request, res: Response) => {
     const location = (req.query.location as string) || 'San Francisco';
     
-    // Simulated weather data (will be replaced with real API in Phase 5)
-    res.json({
-      location,
-      temperature: 72,
-      condition: 'sunny',
-      humidity: 65,
-      windSpeed: 10,
-      timestamp: new Date().toISOString(),
-      provider: 'AgentBridge Weather API',
-      network: config.solana.network,
-    });
+    try {
+      // Call real Weather API
+      const weatherData = await apiRouter.getWeather(location);
+      
+      res.json({
+        success: true,
+        data: weatherData,
+        provider: 'OpenWeatherMap',
+        network: config.solana.network,
+      });
+    } catch (error: any) {
+      logger.error('Weather API error', { error: error.message, location });
+      res.status(503).json({
+        error: 'Weather API Error',
+        message: error.message,
+        location,
+      });
+    }
   }
 );
 
-// Example premium endpoint (news simulation)
+// News API endpoint (requires payment)
 app.get(
   '/api/premium/news',
   x402Protected(x402Gateway, {
     priceUSDC: 0.03, // 3 cents
     endpointName: '/api/premium/news',
   }),
-  (req: Request, res: Response) => {
+  async (req: Request, res: Response) => {
     const topic = (req.query.topic as string) || 'technology';
+    const limit = parseInt((req.query.limit as string) || '5', 10);
     
-    // Simulated news data (will be replaced with real API in Phase 5)
-    res.json({
-      topic,
-      articles: [
-        {
-          title: `Latest ${topic} news`,
-          description: 'Breaking news in the world of ' + topic,
-          publishedAt: new Date().toISOString(),
-        },
-        {
-          title: `${topic} industry update`,
-          description: 'Industry analysis and insights',
-          publishedAt: new Date().toISOString(),
-        },
-      ],
-      provider: 'AgentBridge News API',
-      network: config.solana.network,
-    });
+    try {
+      // Call real News API
+      const newsData = await apiRouter.getNews(topic, limit);
+      
+      res.json({
+        success: true,
+        data: newsData,
+        provider: 'NewsAPI',
+        network: config.solana.network,
+      });
+    } catch (error: any) {
+      logger.error('News API error', { error: error.message, topic });
+      res.status(503).json({
+        error: 'News API Error',
+        message: error.message,
+        topic,
+      });
+    }
   }
 );
 
@@ -176,6 +224,8 @@ app.use((req: Request, res: Response) => {
       health: 'GET /health',
       solanaHealth: 'GET /health/solana',
       stats: 'GET /stats',
+      providersStatus: 'GET /api/providers/status',
+      providersHealth: 'GET /api/providers/health',
       test: 'GET /api/test (requires payment)',
       weather: 'GET /api/premium/weather (requires payment)',
       news: 'GET /api/premium/news (requires payment)',
@@ -233,6 +283,8 @@ app.listen(PORT, () => {
   console.log('  GET  /health                     - Server health check');
   console.log('  GET  /health/solana              - Solana connection health');
   console.log('  GET  /stats                      - Gateway statistics');
+  console.log('  GET  /api/providers/status       - API providers status');
+  console.log('  GET  /api/providers/health       - API providers health');
   console.log('  GET  /api/test                   - Test endpoint (0.01 USDC)');
   console.log('  GET  /api/premium/weather        - Weather API (0.02 USDC)');
   console.log('  GET  /api/premium/news           - News API (0.03 USDC)');
