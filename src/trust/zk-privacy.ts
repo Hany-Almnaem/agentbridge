@@ -307,7 +307,7 @@ In a real system, use:
 - Noir (Aztec) for privacy-preserving smart contracts
 - ZoKrates for Solana ZK programs
 
-This mock demonstrates the CONCEPT for the hackathon.
+This mock demonstrates the concept for production implementations.
     `.trim();
   }
 }

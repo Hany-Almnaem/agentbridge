@@ -2,7 +2,7 @@
  * OpenAI API Provider
  * 
  * Provides AI completions using OpenAI's API
- * Note: This is an optional provider for the hackathon
+ * Note: This is an optional provider for extended functionality
  * Free tier: $5 credit for new accounts
  * 
  * Sign up: https://platform.openai.com/
@@ -124,7 +124,7 @@ export class OpenAIProvider extends BaseAPIProvider {
       if (!this.apiKey) {
         throw new Error(
           'OpenAI API key not configured. Get a key at https://platform.openai.com/ and set OPENAI_API_KEY environment variable. ' +
-            'Note: This is optional for the hackathon demo.'
+            'Note: This is optional for basic functionality.'
         );
       }
 
